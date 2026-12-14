@@ -47,23 +47,37 @@ end component;
 signal ADC_DATA: std_logic_vector (15 downto 0);
 signal dco_p, dco_n : std_logic;
 signal dout_p, dout_n : std_logic_vector(7 downto 0);
-signal psclk, psen, reset, PSDONE : std_logic;
+signal psclk, PSDONE : std_logic;
+signal psen : std_logic := '0';
 constant TbPeriod : time := 8 ns;
 signal TbClock : std_logic := '0';
 signal Unshifted_clk , ADCCLK : std_logic;
+signal phase_incrementer : std_logic := '0';
+constant desired_phase_shifts : integer := 224; -- 4 ns period divided by 17.9 ps shift
 
 begin
 TbClock <= not TbClock after 2.5ns; -- create a 200MHz clock for kicks, this clock is arbitrary and is just for the PSCLK
 psclk <= TbClock; -- this will be the board clock 125MHz
 
-stimuli : process
+-- This process will shift the phase offset of ADC_CLK from 0 to 360 degrees.
+stimuli : process (TbClock)
+    variable shift_count : integer range 0 to 256;
 begin
-    PSEN <= '0';
-    wait for 10 us;
-    -- TODO : in here, write some code to create PSEN signals which will rotate the the ADC_CLK a full 360 degrees from 
-    -- its starting location.  Then stop rotating.
-    wait; 
- end process;
+    if (rising_edge(TbClock)) then
+        if (shift_count < desired_phase_shifts) then
+            phase_incrementer <= '1';
+            if (psdone = '0' AND psen = '0') then
+                psen <= '1';
+            elsif (psdone = '1' and psen = '1') then
+                psen <= '0';
+                shift_count := shift_count + 1;
+            end if;
+        else
+            phase_incrementer <= '0';
+            psen <= '0';    
+        end if;
+    end if;             
+end process;
 
 -- instantiate the ADC itself
 ADC_inst: ad_9467_model 
@@ -77,7 +91,7 @@ ADC_inst: ad_9467_model
 -- instantiate the ADC Interface
 ADCInterface_inst : AD9467_INTERFACE
     port map (
-        PSINCDEC => '1',
+        PSINCDEC => phase_incrementer,
         PSEN => psen,
         PSCLK => TbClock,
         PSDONE => PSDONE,

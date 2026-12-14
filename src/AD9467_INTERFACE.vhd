@@ -81,18 +81,20 @@ IBUFDS_inst : IBUFDS
       IB => Din_n(i)); --Diff_n buffer input
 end generate;
       
- clk_wiz_inst : clk_wiz_0
-      port map(
-          clk_out1 => shifted_clk,  --shifted clk
-          clk_out2 => Unshifted_clk,  --unshifted clk for debug only      
-          psclk => PSCLK,
-          psen => PSEN,
-          psincdec => PSINCDEC,     --17.9ps per psen
-          psdone => PSDONE,
-          clk_in1_p => CLK_p, --clk from the adc
-          clk_in1_n => CLK_n  --clk from the adc
-          );
-ADCCLK <= shifted_clk;  
+clk_wiz_inst : clk_wiz_0
+  port map(
+      clk_out1 => shifted_clk,  --shifted clk
+      clk_out2 => Unshifted_clk,  --unshifted clk for debug only      
+      psclk => PSCLK,
+      psen => PSEN,
+      psincdec => PSINCDEC,     --17.9ps per psen
+      psdone => PSDONE,
+      clk_in1_p => CLK_p, --clk from the adc
+      clk_in1_n => CLK_n  --clk from the adc
+  );
+      
+ADCCLK <= shifted_clk; 
+ 
 gen_IDDR: for i in 0 to 7 generate    
  IDDR_inst : IDDR
     generic map (
@@ -114,5 +116,33 @@ gen_IDDR: for i in 0 to 7 generate
 -- TODO!! This line is not correct, you need to figure out the appropriate mapping of the 8 different Q1 bits and the 8
 -- different Q2 bits to make a 16 bit number.  Don't forget to invert the upper-most bit to take what was a number in 
 -- "offset binary" and turn it into a signed number.  
-ADC_DATA <= Q1 & Q2;
+
+-- ADC Data output control
+-- Data in format from AD9467 is odd index bits, then even index bits, zero referenced, DDR. 
+output_adc_shifting : process (shifted_clk)
+begin
+  if rising_edge(shifted_clk) then
+        -- Q2 output mapping for even data bits
+        ADC_DATA(0) <= Q2(0);
+        ADC_DATA(2) <= Q2(1);
+        ADC_DATA(4) <= Q2(2);
+        ADC_DATA(6) <= Q2(3);
+        ADC_DATA(8) <= Q2(4);
+        ADC_DATA(10) <= Q2(5);
+        ADC_DATA(12) <= Q2(6);
+        ADC_DATA(14) <= Q2(7);
+    
+        -- Q1 output mapping for odd data bits
+        ADC_DATA(1) <= Q1(0);
+        ADC_DATA(3) <= Q1(1);
+        ADC_DATA(5) <= Q1(2);
+        ADC_DATA(7) <= Q1(3);
+        ADC_DATA(9) <= Q1(4);
+        ADC_DATA(11) <= Q1(5);
+        ADC_DATA(13) <= Q1(6);
+        ADC_DATA(15) <= NOT Q1(7); -- this inversion makes the offset binary value into twos complement
+  end if;
+end process;
+
+
 end Behavioral;
