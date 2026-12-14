@@ -53,7 +53,7 @@ constant TbPeriod : time := 8 ns;
 signal TbClock : std_logic := '0';
 signal Unshifted_clk , ADCCLK : std_logic;
 signal phase_incrementer : std_logic := '0';
-constant desired_phase_shifts : integer := 224; -- 4 ns period divided by 17.9 ps shift
+constant phase_shifts_360deg : integer := 447; -- 2x 4 ns period divided by 17.9 ps shift to get 360 degree rotation
 
 begin
 TbClock <= not TbClock after 2.5ns; -- create a 200MHz clock for kicks, this clock is arbitrary and is just for the PSCLK
@@ -61,10 +61,10 @@ psclk <= TbClock; -- this will be the board clock 125MHz
 
 -- This process will shift the phase offset of ADC_CLK from 0 to 360 degrees.
 stimuli : process (TbClock)
-    variable shift_count : integer range 0 to 256;
+    variable shift_count : integer range 0 to 512;
 begin
     if (rising_edge(TbClock)) then
-        if (shift_count < desired_phase_shifts) then
+        if (shift_count < phase_shifts_360deg) then
             phase_incrementer <= '1';
             if (psdone = '0' AND psen = '0') then
                 psen <= '1';
